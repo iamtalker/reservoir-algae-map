@@ -48,7 +48,7 @@ footer { max-width: 1120px; margin: 40px auto 0; padding: 16px 20px 40px; border
 <fieldset id="key"><legend>보여 줄 저수지</legend></fieldset>
 <div id="map" aria-label="저수지별 녹조 가능성 지도"></div>
 <p class="soft" id="scope"></p>
-<p><strong>위성은 먼저 살펴볼 곳을 골라 줄 뿐입니다.</strong> 실측과 비교했을 때 '높음'으로 본 날의 <span id="hit"></span>가 농업용수 엽록소 기준(35 mg/㎥)을 넘었고, '낮음'으로 본 날은 <span id="miss"></span>였습니다. 독소가 있는지는 위성으로 알 수 없습니다.</p>
+<p><strong>위성은 먼저 살펴볼 곳을 골라 줄 뿐입니다.</strong> 여름(7~9월) 실측과 비교했을 때 '높음'으로 본 날의 <span id="hit"></span>가 농업용수 엽록소 기준(35 mg/㎥)을 넘었고, '낮음'으로 본 날은 <span id="miss"></span>였습니다. '높음'의 적중률은 지역마다 달라서, 전북·전남에서는 15번 중 7번이었습니다. 독소가 있는지는 위성으로 알 수 없습니다.</p>
 
 <h2>저수지 찾기</h2>
 <div class="bar"><label>시군 <select id="city"></select></label><label>이름 <input type="search" id="q" size="12"></label><a href="data/reservoirs.csv" download>전체 목록 내려받기 (CSV)</a></div>
@@ -71,8 +71,8 @@ const KIND = { 1: '높음', 2: '중간', 3: '낮음', 4: '식물로 덮임', 9: 
 const day = d => `${+d.slice(0, 2)}월 ${+d.slice(3)}일`;
 (async () => {
   const [M, V] = await Promise.all(['data/map.json', 'data/validation.json'].map(u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); })));
-  $('hit').textContent = Math.round(V['구분']['높음']['초과 비율_%']) + '%';
-  $('miss').textContent = Math.round(V['구분']['낮음']['초과 비율_%']) + '%';
+  $('hit').textContent = Math.round(V['7~9월만']['구분']['높음']['초과 비율_%']) + '%';
+  $('miss').textContent = Math.round(V['7~9월만']['구분']['낮음']['초과 비율_%']) + '%';
   $('scope').textContent = `${M.regions.join(', ')}의 저수지 ${M.rows.length.toLocaleString()}곳. ${day(M.period[0].slice(5))}부터 ${day(M.period[1].slice(5))}까지 구름이 적은 날의 영상입니다. 점을 누르면 날짜별 결과가 나옵니다.`;
   const css = getComputedStyle(document.documentElement), color = s => css.getPropertyValue('--' + s).trim();
   const map = L.map('map', { preferCanvas: true, minZoom: 7, scrollWheelZoom: false });

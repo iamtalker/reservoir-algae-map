@@ -40,7 +40,7 @@ class Rules(unittest.TestCase):
 class Published(unittest.TestCase):
     def test_validation_can_be_recomputed(self):
         rows = load('validation.csv')[1:]
-        self.assertEqual(validate.summary(rows), load('validation.json'))
+        self.assertEqual(validate.report(rows), load('validation.json'))
         for r in rows:
             self.assertEqual(common.KINDS[common.kind(*map(float, r[5:9]))], r[10])
 

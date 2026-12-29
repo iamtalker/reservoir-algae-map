@@ -41,12 +41,18 @@ def summary(rows):
     return out
 
 
+def report(rows):
+    """전체 결과에, 지도에 쓰는 계절(7~9월)만 따로 잰 결과를 붙인다."""
+    return {**summary(rows), '7~9월만': summary([r for r in rows if '07' <= r[2][5:7] <= '09'])}
+
+
 if __name__ == '__main__':
     if len(sys.argv) > 1:
         rows = table(pickle.load(open(sys.argv[1] + '/pairs.pkl', 'rb')))
         with open(data + 'validation.csv', 'w', encoding='utf-8-sig', newline='') as f:
             w = csv.writer(f); w.writerow(COLS); w.writerows(rows)
     with open(data + 'validation.csv', encoding='utf-8-sig') as f:
-        out = summary(list(csv.reader(f))[1:])
+        rows = list(csv.reader(f))[1:]
+    out = report(rows)
     json.dump(out, open(data + 'validation.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(json.dumps(out, ensure_ascii=False, indent=1))

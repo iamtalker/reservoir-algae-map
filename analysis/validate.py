@@ -41,9 +41,15 @@ def summary(rows):
     return out
 
 
+# 시설코드 앞 두 자리(시도)
+REGIONS = {'경기·인천·충남': ('28', '41', '44'), '강원·충북': ('42', '43'), '전북·전남·광주': ('29', '45', '46'), '경상도': ('26', '27', '31', '47', '48')}
+
+
 def report(rows):
-    """전체 결과에, 지도에 쓰는 계절(7~9월)만 따로 잰 결과를 붙인다."""
-    return {**summary(rows), '7~9월만': summary([r for r in rows if '07' <= r[2][5:7] <= '09'])}
+    """전체 결과에, 지도에 쓰는 계절(7~9월)과 지역을 따로 잰 결과를 붙인다."""
+    high = {g: [float(r[4]) > 35 for r in rows if r[10] == '높음' and str(r[0])[:2] in codes] for g, codes in REGIONS.items()}
+    return {**summary(rows), '7~9월만': summary([r for r in rows if '07' <= r[2][5:7] <= '09']),
+            "지역별 '높음' [기준 초과, 표본]": {g: [sum(v), len(v)] for g, v in high.items()}}
 
 
 if __name__ == '__main__':

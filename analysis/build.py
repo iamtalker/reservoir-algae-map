@@ -1,10 +1,11 @@
-"""관측을 저수지별로 모아 웹 지도 자료를 만든다. 사용: python analysis/build.py work <시도 이름> [...]"""
-import collections, csv, io, json, os, re, sys
+"""관측을 저수지별로 모아 웹 지도 자료를 만든다. 사용: python analysis/build.py work
+observe.py를 지역별로 나눠 돌린 결과(obs_*.json)를 모두 합친다."""
+import collections, csv, glob, io, json, os, re, sys
 from shapely import STRtree
 from shapely.geometry import LineString, MultiPoint
 from common import KINDS
 
-LABELS = {'A': '반복해서 높음', 'B': '한 번 높음', 'C': '중간', 'D': '낮음', 'P': '식물로 덮임', 'N': '판정 못 함'}
+LABELS = {'A': '높음 (여러 날)', 'B': '높음 (하루)', 'C': '중간', 'D': '낮음', 'P': '식물로 덮임', 'N': '판정 못 함'}
 
 
 def status(kinds):
@@ -28,20 +29,23 @@ def is_reservoir(name, tags):
 
 
 if __name__ == '__main__':
-    work, regions = sys.argv[1], sys.argv[2:]
+    work = sys.argv[1]
+    groups = sorted(os.path.basename(f)[4:-5] for f in glob.glob(work + '/obs_*.json'))
+    regions = sorted(x for g in groups for x in g.split('_'))
+    read = lambda kind: [x for g in groups for x in json.load(open(f'{work}/{kind}_{g}.json', encoding='utf-8'))]
     data = os.path.dirname(os.path.abspath(__file__)) + '/../data/'
     water = {w['id']: w for w in json.load(open(work + '/water.json', encoding='utf-8'))}
     tags = {e['type'][0] + str(e['id']): e['tags'] for e in json.load(open(work + '/osm.json', encoding='utf-8'))['elements']}
     ways = [LineString(p) for p in json.load(open(work + '/salt.json')) if len(p) > 1]
     tree = STRtree(ways)
-    shapes = {e['type'][0] + str(e['id']): e for e in json.load(open(work + '/shapes_' + '_'.join(regions) + '.json'))}
+    shapes = {e['type'][0] + str(e['id']): e for e in read('shapes')}
     def by_saltern(k):
         """염전이나 양식장에서 약 200 m 안에 있는가"""
         e = shapes[k]
         g = MultiPoint([(p['lon'], p['lat']) for m in [e, *e.get('members', [])] for p in m.get('geometry', [])])
         return len(tree.query(g, predicate='dwithin', distance=0.002)) > 0
     obs, ok = collections.defaultdict(list), {}
-    for r in json.load(open(work + '/obs_' + '_'.join(regions) + '.json')):
+    for r in read('obs'):
         k, name = r['id'], water[r['id']]['name']
         if k not in ok:
             ok[k] = is_reservoir(name, tags[k]) and (bool(name) or not by_saltern(k))
@@ -69,7 +73,7 @@ if __name__ == '__main__':
     json.dump(out, open(data + 'map.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     with open(data + 'reservoirs.csv', 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.writer(f)
-        w.writerow(['OSM번호', '이름', '행정구역', '위도', '경도', '안쪽넓이_ha', '종합', '맑은날수', '높음날수', '날짜별_NDCI', '2025실측_최고엽록소a_mg_m3', '그날짜'])
+        w.writerow(['OSM번호', '이름', '행정구역', '위도', '경도', '안쪽넓이_ha', '2026여름_녹조가능성', '맑은날수', '높음날수', '날짜별_NDCI', '2025실측_최고엽록소a_mg_m3', '그날짜'])
         for r in rows:
             w.writerow([r['id'], r['name'], r['adm'], r['lat'], r['lon'], r['ha'], LABELS[r['s']], len(r['obs']), sum(o[2] == 1 for o in r['obs']),
                         ' '.join(f'{d}:{n}({KINDS[k]})' for d, n, k in r['obs']), *(r['lab'] or ['', ''])])

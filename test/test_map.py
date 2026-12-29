@@ -47,6 +47,8 @@ class Published(unittest.TestCase):
     def test_still_separates(self):
         v = load('validation.json')
         self.assertGreater(min(v['저수지를 반으로 나눈 AUC']), .85)
+        area = v["지역별 '높음' [기준 초과, 표본]"].values()  # 모든 표본이 어느 한 지역에 들어간다
+        self.assertEqual([sum(x) for x in zip(*area)], [v['구분']['높음']['기준 초과'], v['구분']['높음']['표본']])
 
     def test_map(self):
         m, c = load('map.json'), load('reservoirs.csv')[1:]

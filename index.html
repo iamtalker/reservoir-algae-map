@@ -45,14 +45,14 @@ footer { max-width: 1120px; margin: 40px auto 0; padding: 16px 20px 40px; border
 <p id="lead">2026년 여름, 어느 저수지에 녹조가 짙었을 가능성이 큰지 위성 영상으로 살펴봅니다.</p>
 </header>
 <main>
-<fieldset id="key"><legend>보여 줄 저수지</legend></fieldset>
+<fieldset id="key"><legend>녹조가 짙었을 가능성</legend></fieldset>
 <div id="map" aria-label="저수지별 녹조 가능성 지도"></div>
 <p class="soft" id="scope"></p>
-<p><strong>위성은 먼저 살펴볼 곳을 골라 줄 뿐입니다.</strong> 여름(7~9월) 실측과 비교했을 때 '높음'으로 본 날의 <span id="hit"></span>가 농업용수 엽록소 기준(35 mg/㎥)을 넘었고, '낮음'으로 본 날은 <span id="miss"></span>였습니다. '높음'의 적중률은 지역마다 달라서, 전북·전남에서는 15번 중 7번이었습니다. 독소가 있는지는 위성으로 알 수 없습니다.</p>
+<p><strong>위성은 먼저 살펴볼 곳을 골라 줄 뿐입니다.</strong> 여름(7~9월) 실측과 비교했을 때 '녹조 가능성 높음'으로 본 날의 <span id="hit"></span>가 농업용수 엽록소 기준(35 mg/㎥)을 넘었고, '낮음'으로 본 날은 <span id="miss"></span>였습니다. '높음'이 맞은 횟수는 지역마다 크게 다릅니다(<span id="area"></span>). 원래 맑은 저수지가 많은 지역에서는 '높음'도 틀릴 때가 많습니다. 독소가 있는지는 위성으로 알 수 없습니다.</p>
 
 <h2>저수지 찾기</h2>
 <div class="bar"><label>시군 <select id="city"></select></label><label>이름 <input type="search" id="q" size="12"></label><a href="data/reservoirs.csv" download>전체 목록 내려받기 (CSV)</a></div>
-<div class="wrap"><table><thead><tr><th>저수지</th><th>행정구역</th><th>2026년 여름</th><th>높음 / 맑은 날</th><th>2025년 실측 최고 엽록소</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="wrap"><table><thead><tr><th>저수지</th><th>행정구역</th><th>2026년 여름 녹조 가능성</th><th>높음으로 본 날 / 맑은 날</th><th>2025년 실측 최고 엽록소</th></tr></thead><tbody id="list"></tbody></table></div>
 <p><button id="more" type="button">더 보기</button> <span class="soft" id="n"></span></p>
 
 <h2>왜 만들었나요</h2>
@@ -68,14 +68,19 @@ const $ = id => document.getElementById(id);
 const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
 const dot = s => { const d = el('span', null, 'dot'); d.style.setProperty('--c', `var(--${s})`); return d; };
 const KIND = { 1: '높음', 2: '중간', 3: '낮음', 4: '식물로 덮임', 9: '판정 못 함' };
+// '높음'이 얼마나 맞았는지는 지역마다 다르다
+const AREA = { '경기도': 0, '인천광역시': 0, '서울특별시': 0, '충청남도': 0, '대전광역시': 0, '세종특별자치시': 0, '강원특별자치도': 1, '충청북도': 1, '전북특별자치도': 2, '전남광주통합특별시': 2,
+  '경상북도': 3, '경상남도': 3, '대구광역시': 3, '부산광역시': 3, '울산광역시': 3 };
 const day = d => `${+d.slice(0, 2)}월 ${+d.slice(3)}일`;
 (async () => {
   const [M, V] = await Promise.all(['data/map.json', 'data/validation.json'].map(u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); })));
   $('hit').textContent = Math.round(V['7~9월만']['구분']['높음']['초과 비율_%']) + '%';
   $('miss').textContent = Math.round(V['7~9월만']['구분']['낮음']['초과 비율_%']) + '%';
-  $('scope').textContent = `${M.regions.join(', ')}의 저수지 ${M.rows.length.toLocaleString()}곳. ${day(M.period[0].slice(5))}부터 ${day(M.period[1].slice(5))}까지 구름이 적은 날의 영상입니다. 점을 누르면 날짜별 결과가 나옵니다.`;
+  $('scope').textContent = `${M.regions.length === 16 ? '전국' : M.regions.join(', ')}의 저수지 ${M.rows.length.toLocaleString()}곳. ${day(M.period[0].slice(5))}부터 ${day(M.period[1].slice(5))}까지 구름이 적은 날의 영상입니다. 점을 누르면 날짜별 결과가 나옵니다.`;
+  const area = Object.entries(V["지역별 '높음' [기준 초과, 표본]"]);
+  $('area').textContent = area.map(([g, [a, b]]) => `${g} ${b}번 중 ${a}번`).join(', ');
   const css = getComputedStyle(document.documentElement), color = s => css.getPropertyValue('--' + s).trim();
-  const map = L.map('map', { preferCanvas: true, minZoom: 7, scrollWheelZoom: false });
+  const map = L.map('map', { preferCanvas: true, minZoom: 6, scrollWheelZoom: false });
   // 지도를 한 번 누른 뒤에만 휠로 확대한다. 페이지를 내리다가 지도가 움직이는 것을 막는다.
   map.on('click popupopen', () => map.scrollWheelZoom.enable()); map.getContainer().addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
@@ -83,14 +88,22 @@ const day = d => `${+d.slice(0, 2)}월 ${+d.slice(3)}일`;
   const G = Object.fromEntries(Object.keys(M.labels).map(k => [k, L.layerGroup()]));
   const card = r => {
     const d = el('div'), ul = el('ul');
-    d.append(el('strong', r.name), el('p', r.adm, 'soft'), el('p', `2026년 여름: ${M.labels[r.s]}`));
+    d.append(el('strong', r.name), el('p', r.adm, 'soft'), el('p', `2026년 여름 녹조 가능성: ${M.labels[r.s]}`));
     r.obs.forEach(([t, n, k]) => ul.append(el('li', `${day(t)} ${KIND[k]}` + (k === 9 || k === 4 ? '' : ` (${n.toFixed(2)})`))));
-    d.append(ul, el('p', r.lab ? `2025년 실측 최고 엽록소 ${r.lab[0]} mg/㎥ (${r.lab[1]})` : '2025년 농어촌공사 실측 자료와 연결되지 않음'));
+    d.append(ul);
+    if ('AB'.includes(r.s)) {
+      const g = area[AREA[r.adm.split(' ')[0]]];
+      d.append(el('p', g ? `참고: ${g[0]}에서 '높음'은 실측과 비교한 ${g[1][1]}번 중 ${g[1][0]}번 맞았습니다.` : '참고: 이 지역의 \'높음\'은 실측과 비교하지 못했습니다.', 'soft'));
+    }
+    d.append(el('p', r.lab ? `2025년 실측 최고 엽록소 ${r.lab[0]} mg/㎥ (${r.lab[1]})` : '2025년 농어촌공사 실측 자료와 연결되지 않음'));
     return d;
   };
   for (const r of [...M.rows].reverse())
     r.dot = L.circleMarker([r.lat, r.lon], { radius: r.s === 'A' ? 7 : r.s === 'B' ? 6 : 4, color: '#fff', weight: 1, fillColor: color(r.s), fillOpacity: .95 }).bindPopup(() => card(r)).addTo(G[r.s]);
-  const size = () => { const d = map.getZoom() < 9 ? 2.5 : 0; for (const r of M.rows) r.dot.setRadius((r.s === 'A' ? 7 : r.s === 'B' ? 6 : 4.5) - d); };
+  const size = () => { // 넓게 볼 때는 모든 구분을 같은 크기로 그려, '높음'만 많아 보이지 않게 한다
+    const far = map.getZoom() < 9;
+    for (const r of M.rows) r.dot.setRadius(far ? 2.6 : r.s === 'A' ? 7 : r.s === 'B' ? 6 : 4.5).setStyle({ weight: far ? .4 : 1 });
+  };
   map.on('zoomend', size);
   const show = (k, on) => on ? G[k].addTo(map) : map.removeLayer(G[k]);
   map.fitBounds(L.latLngBounds(M.rows.map(r => [r.lat, r.lon])));

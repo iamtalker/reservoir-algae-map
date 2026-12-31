@@ -120,6 +120,8 @@ const day = d => `${+d.slice(0, 2)}월 ${+d.slice(3)}일`;
   }
   const city = r => r.adm.split(' ').slice(0, -1).join(' ');
   $('city').append(new Option('전체', ''), ...[...new Set(M.rows.map(city))].sort().map(c => new Option(c, c)));
+  const asked = decodeURIComponent(location.hash.slice(1)); // 모음 페이지에서 '#경상북도 의성군'처럼 시군을 넘겨받는다
+  if ([...$('city').options].some(o => o.value === asked)) $('city').value = asked;
   let n = 15;
   function draw() {
     const on = new Set([...document.querySelectorAll('#key input:checked')].map(c => c.dataset.k)), q = $('q').value.trim();
